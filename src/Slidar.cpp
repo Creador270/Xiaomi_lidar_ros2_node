@@ -1,81 +1,84 @@
 #include <XiaomiLidar_cpp/Slidar.h>
 
+#include <termios.h>
+
+#include <chrono>
+#include <utility>
+
 namespace XiaomiLidar_cpp {
-    Slidar:Slidar(const std::string& serial_port, uint32_t baud_rate, boost::asio::io_service& io):
-        serial_port_(serial_port), baud_rate_(baud_rate), shutdown_(false), serial_(io, serial_port_){
-            serial_.set_option(boost::asio::serial_port_base::baud_rate(baud_rate_));
+
+namespace asio = boost::asio;
+
+Slidar::Slidar(std::string serial_port, uint32_t baud_rate,
+               PacketHandler on_packet, ErrorHandler on_error)
+    : serial_port_(std::move(serial_port)),
+      baud_rate_(baud_rate),
+      on_packet_(std::move(on_packet)),
+      on_error_(std::move(on_error)),
+      serial_(io_),
+      retry_timer_(io_) {
+    asio::post(io_, [this] { open(); });
+    thread_ = std::thread([this] { io_.run(); });
+}
+
+Slidar::~Slidar() {
+    io_.stop();
+    thread_.join();
+}
+
+void Slidar::open() {
+    try {
+        using Port = asio::serial_port_base;
+        serial_.open(serial_port_);
+        serial_.set_option(Port::baud_rate(baud_rate_));
+        serial_.set_option(Port::character_size(8));
+        serial_.set_option(Port::parity(Port::parity::none));
+        serial_.set_option(Port::stop_bits(Port::stop_bits::one));
+        serial_.set_option(Port::flow_control(Port::flow_control::none));
+    } catch (const boost::system::system_error& error) {
+        retry_later(error.code().message());
+        return;
     }
+    ::tcflush(serial_.native_handle(), TCIFLUSH);  // drop bytes that are already old
+    parser_.reset();
+    read();
+}
 
-    Slidar::get_scan(sensor_msgs::LaserScan::Ptr scan){
-        uint8_t temp_char;
-        uint8_t start_count = 0;
-        bool scan_got = false:
-
-        boost::array<uint8_t, 1980> raw_bytes;
-        uint8_t valid_chuncks = 0;
-        uint8_t speed = 0;
-        rpm = 0;
-        int index;
-
-        while(!shutdown_ && !scan_got){
-            //reading  bitte packet flags
-            boost::asio::read(serial_, boost::asio::buffer(&raw_bytes[start_count], 1));
-            if(start_count == 0){
-                //get the flag of the package
-                if(raw_bytes[start_count] == 0xFA){
-                    start_count = 1;
-                }
-            } else if(start_count == 1){
-                //get the flag of the star of the mesage
-                if(raw_bytes[start_count] == 0xA0){
-                    start_count = 0;
-
-                    //read mesage
-                    scan_got = true;
-
-                    boost::asio::read(serial_,boost::asio::buffer(&raw_bytes[2], 1978));
-
-                    //building ros2 mesage
-                    scan->anlge_min = 0.0;
-                    scan->anlge_max = 2.0*M_PI;
-                    scan->anlge_increment = (2.0*M_PI/360.0);
-                    scan->range_min = 0.06;
-                    scan->range_max = 13.0;
-                    scan->ranges.resize(360);
-                    scan->intensities.resize(360);
-
-                    //reading 4 sets of data per angle
-                    for(uint16_t i = 0; i < raw_bytes.size(); i=i+22){
-                        //validate the integrity of the package
-                        if(raw_bytes[i] == 0xFA && raw_bytes[i+1] == (0xA0+i/22)){ //&& CRC check
-                            valid_chuncks++;
-                            speed += (raw_bytes[i+3] << 8) + raw_bytes[i+2]; //accumulate count for avg. time increment
-                            rpm=(raw_bytes[i+3]<<8|raw_bytes[i+2])/64;
-
-                            //reading 4 bites chunk
-                            for(uint16_t j = i+4; j < i+20; j=j+4){
-                                index = (4*i)/22 + (j-4-i)/4;
-
-                                uint8_t byte0 = raw_bytes[j];
-                                uint8_t byte1 = raw_bytes[j+1];
-                                uint8_t byte2 = raw_bytes[j+2];
-                                uint8_t byte3 = raw_bytes[j+3];
-
-                                if(!ignore_warn){
-                                    uint8_t range = ((byte1 & 0x3F)<< 8) + byte0;
-                                    uint8_t intensity = (byte3 << 8) + byte2;
-                                    
-                                    scan->ranges[index] = range * 1000.0;
-		                            scan->intensities[index] = intensity;
-                                }
-                            }
-                        }
-                    }
-                    // time between measurements
-                    scan->time_increment = 60/(rpm*360.0);
-
-                }
+void Slidar::read() {
+    serial_.async_read_some(asio::buffer(chunk_),
+        [this](const boost::system::error_code& error, size_t count) {
+            if (error) {
+                retry_later(error.message());
+                return;
             }
+            on_bytes(count);
+            read();
+        });
+}
+
+void Slidar::on_bytes(size_t count) {
+    // One read can return several packets. Bytes still behind a packet in the
+    // chunk were sent after it, so subtract their time on the wire (10 bits each).
+    const auto now = std::chrono::steady_clock::now();
+    for (size_t i = 0; i < count; ++i) {
+        if (const auto packet = parser_.push(chunk_[i])) {
+            const double seconds_ago = 10.0 * static_cast<double>(count - 1 - i) / baud_rate_;
+            on_packet_(*packet, now - std::chrono::duration_cast<SteadyTime::duration>(
+                                          std::chrono::duration<double>(seconds_ago)));
         }
     }
-};
+}
+
+void Slidar::retry_later(const std::string& reason) {
+    on_error_(serial_port_ + ": " + reason);
+    boost::system::error_code ignored;
+    serial_.close(ignored);
+    retry_timer_.expires_after(std::chrono::seconds(1));
+    retry_timer_.async_wait([this](const boost::system::error_code& error) {
+        if (!error) {
+            open();
+        }
+    });
+}
+
+}  // namespace XiaomiLidar_cpp

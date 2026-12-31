@@ -1,0 +1,30 @@
+lidar_node:
+  ros__parameters:
+    serial_port: /dev/ttyS0
+    baud_rate: 115200
+    frame_id: Xiaomi_lidar
+
+    # true for LDS02RR (spins clockwise), false for LDS01RR and Neato XV11.
+    # If the map in RViz looks mirrored, flip this.
+    clockwise: false
+    range_min: 0.15              # metres
+    range_max: 6.0
+    keep_weak_readings: true     # false: fewer points, but more trustworthy
+    min_scan_completeness: 0.7   # drop scans missing more than 30 % of the turn
+
+    pwm:
+      backend: sysfs             # sysfs | none
+      chip: /sys/class/pwm/pwmchip0
+      channel: 0
+
+    motor:
+      pwm_frequency: 10000.0     # Hz, fixed
+      initial_duty: 0.5          # used until the lidar starts sending data
+      min_duty: 0.0
+      max_duty: 0.8              # assumes a 5 V motor supply; lower it for more volts
+      control_rate: 50.0         # Hz
+      # These four can be changed while running (ros2 param set).
+      target_rpm: 300.0          # 180 to 320
+      kp: 0.0015
+      ki: 0.003
+      kd: 0.0

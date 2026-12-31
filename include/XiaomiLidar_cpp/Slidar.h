@@ -1,32 +1,49 @@
-#include <sensor_msgs/LaserScan.h>
+#pragma once
+
+#include <XiaomiLidar_cpp/lidar_protocol.h>
+
 #include <boost/asio.hpp>
-#include <boost/array.hpp>
+
+#include <array>
+#include <cstdint>
+#include <functional>
 #include <string>
+#include <thread>
 
 namespace XiaomiLidar_cpp {
-    class Slidar{
-        private:
-            std::string serial_port_;
-            uint32_t baud_rate_;
-            //serial port state
-            bool shutdown_;
-            boost::asio::serial_port serial_; //serial base class
-        
-        public:
-            unit16_t rpm;
-            
-            // constructor of the serial port laser class
-            Slidar(const std::string& serial_port, uint32_t baud_rate,
-                    boost::asio::io_service& io //ASIO IO  service used for the serial port
-                    );
 
-            ~Slidar(){}; //destructor
-            
-            void get_scan(sensor_msgs::LaserScan::Ptr scan); //calling to fill the data from each scan
-            
-            //close the port
-            void close_port(){shutting_down_ = true;};
+/// Reads the lidar's serial port on its own thread, so that no byte waits for
+/// the rest of the node. Reopens the port by itself if it is unplugged.
+class Slidar {
+public:
+    /// Both handlers run on the reader thread.
+    using PacketHandler = std::function<void(const Packet&, SteadyTime sent)>;
+    using ErrorHandler = std::function<void(const std::string&)>;
 
-        uint16_t speed_;
-    };
+    Slidar(std::string serial_port, uint32_t baud_rate,
+           PacketHandler on_packet, ErrorHandler on_error);
+    ~Slidar();  // stops the thread and closes the port
+
+    Slidar(const Slidar&) = delete;
+    Slidar& operator=(const Slidar&) = delete;
+
+private:
+    void open();
+    void read();
+    void on_bytes(size_t count);
+    void retry_later(const std::string& reason);
+
+    std::string serial_port_;
+    uint32_t baud_rate_;
+    PacketHandler on_packet_;
+    ErrorHandler on_error_;
+
+    boost::asio::io_context io_;  // must outlive serial_ and retry_timer_
+    boost::asio::serial_port serial_;
+    boost::asio::steady_timer retry_timer_;
+    std::array<uint8_t, 512> chunk_{};
+    PacketParser parser_;
+    std::thread thread_;          // last: starts once everything else exists
 };
+
+}  // namespace XiaomiLidar_cpp

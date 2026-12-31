@@ -1,20 +1,21 @@
 <?xml version="1.0"?>
-<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>XiaomiLidar_cpp</name>
-  <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="svdp@todo.todo">svdp</maintainer>
-  <license>MIT</license>
+  <version>0.1.0</version>
+  <description>ROS 2 driver for Xiaomi/Neato (XV11 protocol) lidars with closed-loop motor speed control</description>
+  <maintainer email="you@example.com">TODO</maintainer>
+  <license>TODO</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
+  <build_depend>libboost-dev</build_depend>
+  <depend>rclcpp</depend>
   <depend>sensor_msgs</depend>
-  <depend>roscpp</depend>
   <depend>std_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
 
-  <test_depend>ament_lint_auto</test_depend>
-  <test_depend>ament_lint_common</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
