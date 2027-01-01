@@ -10,7 +10,7 @@ using namespace XiaomiLidar_cpp;
 /// The only place that knows which PWM library is in use.
 /// To switch, implement PwmOutput and add a branch here.
 std::unique_ptr<PwmOutput> make_pwm(rclcpp::Node& node) {
-    const auto backend = node.declare_parameter<std::string>("pwm.backend", "none");
+    const auto backend = node.declare_parameter<std::string>("pwm.backend", "lgpio");
     if (backend == "lgpio") {
       const auto chip = node.declare_parameter<int>("pwm.chip", 0);
       const auto get_pin = node.declare_parameter<int>("pwm.pin", 18);

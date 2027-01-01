@@ -1,6 +1,6 @@
 # XiaomiLidar_cpp
 
-ROS 2 driver for Xiaomi LDS01RR / LDS02RR and Neato XV11 lidars. It publishes the
+ROS 2 driver for Xiaomi LDS01RR / LDS02RR XV11 lidar. It publishes the
 scan and holds the motor at a constant speed with a PID and a PWM pin.
 
 | Topic | Type | |
@@ -19,37 +19,7 @@ Settings are in `config/lidar.yaml`.
 
 ## PWM pin
 
-The default backend uses the kernel's hardware PWM. Enable it for your board (usually a
-device tree overlay), check that `/sys/class/pwm/pwmchip*` exists, and set `pwm.chip`
-and `pwm.channel`. The user running the node needs write access to those files.
-
-The node turns the PWM off when it exits. If it is killed with `kill -9`, the kernel
-keeps the last duty and the motor keeps turning.
-
-## Using another PWM library
-
-1. Implement the interface in `pwm_output.h`:
-
-   ```cpp
-   class MyPwm : public XiaomiLidar_cpp::PwmOutput {
-   public:
-       explicit MyPwm(int pin);
-       ~MyPwm() override { stop(); }
-       void start(double frequency_hz) override;  // output on, 0 % duty
-       void set_duty(double duty) override;       // 0.0 to 1.0
-       void stop() noexcept override;             // output off
-   };
-   ```
-
-2. Add a branch to `make_pwm()` in `main.cpp`:
-
-   ```cpp
-   if (backend == "mypwm") {
-       return std::make_unique<MyPwm>(static_cast<int>(node.declare_parameter<int>("pwm.pin", 18)));
-   }
-   ```
-
-3. Add the source file and library to `CMakeLists.txt`, and set `pwm.backend: mypwm`.
+Currentrly using lgpio and kernel pwm otion the default option is using the lgpio library to control the pwm it is plan to add a library to suport pwm control on the Jetson Orin Nano
 
 ## Tuning
 
@@ -58,8 +28,11 @@ Plot `lidar/rpm` and `lidar/pwm_duty` (for example with `rqt_plot`) and change g
 ```bash
 ros2 param set /lidar_node motor.ki 0.004
 ```
-
-- Speed oscillates: lower `kp`, then `ki`.
-- Slow to reach the target: raise `ki`.
 - Set `motor.initial_duty` to the duty it settles at, so that it starts near the target.
-- Leave `kd` at 0 unless you have a reason; it amplifies noise.
+
+## Credits and thanks to
+
+[https://github.com/Roborock-OpenSource/Cullinan.git](https://github.com/Roborock-OpenSource/Cullinan.git)
+[https://github.com/kaiaai/lds2d](https://github.com/kaiaai/lds2d.giti)
+[https://github.com/n1kn4x/xv11_lidar_python](https://github.com/n1kn4x/xv11_lidar_python.git)
+
