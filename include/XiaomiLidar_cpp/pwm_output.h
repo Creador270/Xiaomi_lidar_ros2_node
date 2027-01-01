@@ -29,4 +29,14 @@ public:
     void stop() noexcept override {}
 };
 
-}  // namespace XiaomiLidar_cpp
+class PWMgpio : public XiaomiLidar_cpp::PwmOutput {
+public:
+    explicit PWMgpio(int pin);
+    ~PWMgpio() override { stop(); }
+    void start(double frequency_hz) override;  // output on, 0 % duty
+    void set_duty(double duty) override;       // 0.0 to 1.0
+    void stop() noexcept override;             // output off
+};
+
+}
+

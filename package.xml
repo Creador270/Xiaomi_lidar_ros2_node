@@ -3,7 +3,7 @@
   <name>XiaomiLidar_cpp</name>
   <version>0.1.0</version>
   <description>ROS 2 driver for Xiaomi/Neato (XV11 protocol) lidars with closed-loop motor speed control</description>
-  <maintainer email="you@example.com">TODO</maintainer>
+  <maintainer email="you@example.com">Creador270</maintainer>
   <license>TODO</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

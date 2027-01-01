@@ -21,7 +21,7 @@ lidar_node:
       pwm_frequency: 10000.0     # Hz, fixed
       initial_duty: 0.5          # used until the lidar starts sending data
       min_duty: 0.0
-      max_duty: 0.8              # assumes a 5 V motor supply; lower it for more volts
+      max_duty: 1.0              # assumes a 5 V motor supply; lower it for more volts
       control_rate: 50.0         # Hz
       # These four can be changed while running (ros2 param set).
       target_rpm: 300.0          # 180 to 320

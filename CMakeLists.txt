@@ -21,14 +21,20 @@ find_package(std_msgs REQUIRED)
 find_package(Boost REQUIRED)
 find_package(Threads REQUIRED)
 
+find_library(GPIO_LIBRARY lgpio REQUIRED)
+find_path(GPIO_INCLUDE_DIR lgpio.h REQUIRED)
+
 # Everything that does not need ROS, so it can be unit tested on its own.
 add_library(lidar_core STATIC
   src/lidar_protocol.cpp
   src/motor_controller.cpp
   src/Slidar.cpp
-  src/sysfs_pwm.cpp)
+  src/sysfs_pwm.cpp
+  src/pwm_gpio.cpp
+)
 target_include_directories(lidar_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(lidar_core PUBLIC Boost::headers Threads::Threads)
+target_include_directories(lidar_core PRIVATE ${GPIO_INCLUDE_DIR})
+target_link_libraries(lidar_core PUBLIC Boost::headers Threads::Threads ${GPIO_LIBRARY})
 
 add_executable(lidar_node src/main.cpp src/lidar_node.cpp)
 target_link_libraries(lidar_node
